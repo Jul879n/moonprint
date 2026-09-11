@@ -20,21 +20,13 @@ respaldarlo también, se puede agregar más adelante con el mismo patrón
 (`docker compose exec spoolman ...` no aplica — sería un `tar` directo del
 volumen `spoolman-data` vía un contenedor auxiliar).
 
-## Importante: volumen de archivos en producción
+## Volumen de archivos en producción
 
-`docker-compose.yml` (producción) hoy **no monta** un volumen para
-`GCODE_STORAGE_DIR` en el servicio `web` — ese volumen queda pendiente de
-la fase de despliegue real (ver `ROADMAP.md`, F7). Antes de depender de este
-script en producción, hay que:
-
-1. Agregar un volumen (named volume o bind mount) al servicio `web` (y al
-   futuro `worker`) montado en la ruta que indique `GCODE_STORAGE_DIR`.
-2. Apuntar `BACKUP_DIR`/`GCODE_STORAGE_DIR` en el `.env` del VPS a esa
-   misma ruta.
-
-Sin ese volumen, el script igual corre (y respalda lo que encuentre en
-`GCODE_STORAGE_DIR` del host donde se ejecuta), pero no representará los
-archivos reales de los contenedores hasta que el volumen exista.
+`docker-compose.yml` (producción) monta el volumen nombrado `app3d-data`
+en `/data/gcode` en el servicio `web` (y en el bloque comentado de `worker`,
+para cuando ese servicio se active). En el `.env` del VPS, `GCODE_STORAGE_DIR`
+debe quedar exactamente en `/data/gcode` para coincidir con ese mount (ver
+`docs/deploy-vps.md`, paso de verificación del volumen).
 
 ## Uso manual
 

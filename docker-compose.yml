@@ -25,6 +25,11 @@ services:
       - .env
     environment:
       NODE_ENV: production
+    volumes:
+      # GCODE_STORAGE_DIR (ver .env.example): G-code, miniaturas y fotos.
+      # Debe apuntar a la MISMA ruta configurada en GCODE_STORAGE_DIR para
+      # que el volumen quede montado donde la app realmente lee/escribe.
+      - app3d-data:/data/gcode
     depends_on:
       - postgres
       - spoolman
@@ -56,6 +61,11 @@ services:
   #   restart: unless-stopped
   #   env_file:
   #     - .env
+  #   volumes:
+  #     # Mismo volumen y misma ruta que `web` (apps/worker/src/gcode-path.ts
+  #     # lee de GCODE_STORAGE_DIR, nunca escribe) — sin este mount el
+  #     # worker no encontraría los archivos que subió la web.
+  #     - app3d-data:/data/gcode
   #   depends_on:
   #     - postgres
   #     - spoolman
@@ -63,3 +73,4 @@ services:
 volumes:
   postgres-data:
   spoolman-data:
+  app3d-data:

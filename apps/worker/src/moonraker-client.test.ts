@@ -1,8 +1,11 @@
 import { startServer } from "@app3d/moonraker-sim";
 import { readFileSync } from "node:fs";
+import type { IncomingHttpHeaders } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { WebSocketServer } from "ws";
 import { MoonrakerClient } from "./moonraker-client";
 
 const FIXTURE = path.join(
@@ -111,5 +114,48 @@ describe("MoonrakerClient — integración real contra el simulador", () => {
     ]);
     client.start();
     await expect(outcome).resolves.not.toBe("connected");
+  });
+});
+
+describe("MoonrakerClient — cabeceras Cloudflare Access en el handshake WS", () => {
+  let wss: WebSocketServer | null = null;
+  let client: MoonrakerClient | null = null;
+
+  afterEach(async () => {
+    client?.stop();
+    client?.on("error", () => {}); // el "identify" queda pendiente contra un server falso
+    client = null;
+    if (wss) await new Promise<void>((resolve) => wss?.close(() => resolve()));
+    wss = null;
+  });
+
+  async function captureUpgradeHeaders(
+    opts: ConstructorParameters<typeof MoonrakerClient>[0],
+  ): Promise<IncomingHttpHeaders> {
+    wss = new WebSocketServer({ port: 0 });
+    const port = (wss.address() as AddressInfo).port;
+    const headersPromise = new Promise<IncomingHttpHeaders>((resolve) => {
+      wss?.once("connection", (_ws, req) => resolve(req.headers));
+    });
+    client = new MoonrakerClient({ ...opts, url: `http://localhost:${port}` });
+    client.on("error", () => {}); // sin implementación JSON-RPC real en este server
+    client.start();
+    return headersPromise;
+  }
+
+  it("agrega CF-Access-Client-Id/Secret cuando están configurados", async () => {
+    const headers = await captureUpgradeHeaders({
+      url: "",
+      cfAccessClientId: "test-id",
+      cfAccessClientSecret: "test-secret",
+    });
+    expect(headers["cf-access-client-id"]).toBe("test-id");
+    expect(headers["cf-access-client-secret"]).toBe("test-secret");
+  });
+
+  it("no agrega las cabeceras cuando no están configuradas", async () => {
+    const headers = await captureUpgradeHeaders({ url: "" });
+    expect(headers["cf-access-client-id"]).toBeUndefined();
+    expect(headers["cf-access-client-secret"]).toBeUndefined();
   });
 });
