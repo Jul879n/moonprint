@@ -128,6 +128,7 @@ export function LabelDesigner({ spools }: { spools: SpoolmanSpool[] }) {
             <div className="flex items-center gap-1 truncate font-semibold">
               {spool.filament.color_hex && (
                 <span
+                  aria-hidden="true"
                   className="inline-block size-2 shrink-0 rounded-full border"
                   style={{ backgroundColor: `#${spool.filament.color_hex}` }}
                 />

@@ -15,7 +15,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { LayoutDashboardIcon, UsersIcon, PackageIcon, SpoolIcon, ClipboardListIcon, ListOrderedIcon, CalculatorIcon, TagIcon, CameraIcon, FileTextIcon, Settings2Icon, CircleHelpIcon, SearchIcon, DatabaseIcon, FileChartColumnIcon, FileIcon, CommandIcon } from "lucide-react"
+import { LayoutDashboardIcon, UsersIcon, PackageIcon, SpoolIcon, ClipboardListIcon, ListOrderedIcon, CalculatorIcon, TagIcon, TargetIcon, CameraIcon, FileTextIcon, Settings2Icon, CircleHelpIcon, SearchIcon, DatabaseIcon, FileChartColumnIcon, FileIcon, CommandIcon } from "lucide-react"
 
 const data = {
   user: {
@@ -63,6 +63,11 @@ const data = {
       title: "Etiquetas",
       url: "/labels",
       icon: <TagIcon />,
+    },
+    {
+      title: "Precisión",
+      url: "/reports/accuracy",
+      icon: <TargetIcon />,
     },
   ],
   navClouds: [

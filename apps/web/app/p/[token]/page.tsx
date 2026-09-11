@@ -48,7 +48,7 @@ export default async function PublicOrderPage({
   if (order.publicTokenExpiresAt && order.publicTokenExpiresAt < new Date()) notFound();
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-4 md:p-8">
+    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-4 md:p-8">
       <div>
         <h1 className="text-2xl font-semibold">Pedido {order.code}</h1>
         <p className="text-muted-foreground text-sm">{order.customer.name}</p>
@@ -89,6 +89,6 @@ export default async function PublicOrderPage({
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }

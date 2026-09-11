@@ -55,7 +55,10 @@ export async function finalizeJob(
       await tx.filamentConsumption.create({
         data: {
           spoolRefId: printJob.spoolRefId!,
-          grams: Math.round(actualGrams * 1000) / 1000,
+          // `FilamentConsumption.grams` es entero: redondear a milésimas aquí
+          // era ilusorio (Postgres truncaba la fracción igual). Se redondea
+          // una sola vez, a gramos enteros, que es la unidad del ledger.
+          grams: Math.round(actualGrams),
           reason: "PRINT",
           printJobId: printJob.id,
         },

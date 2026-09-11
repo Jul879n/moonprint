@@ -104,6 +104,7 @@ export function SpoolSection({
                 <div className="flex items-center gap-2">
                   {spool.filament.color_hex && (
                     <span
+                      aria-hidden="true"
                       className="inline-block size-3 shrink-0 rounded-full border"
                       style={{ backgroundColor: `#${spool.filament.color_hex}` }}
                     />

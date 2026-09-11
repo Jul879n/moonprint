@@ -115,12 +115,17 @@ La idea original era "mezclar" dos proyectos de terceros — **filaops** (BLB3DP
 - [ ] Compose de producción desplegado en el VPS vía Dockge o Coolify.
 - [ ] `cloudflared` instalado en la propia Ender 3 V3 KE, túnel dedicado, Cloudflare Access con service token.
 - [ ] Cambiar la URL del simulador por la impresora real y completar una impresión corta de verdad.
+- [ ] El `docker-compose.yml` de producción no monta volumen para `GCODE_STORAGE_DIR` en el servicio `web` (detectado durante F8) — agregarlo antes de desplegar, o el storage de G-code no persistirá entre reinicios del contenedor.
 
-### ⬜ F8 — Pulido
-- [ ] Informe de precisión estimado vs. real, ajuste por pesaje.
-- [ ] Auditoría WCAG 2.2 AA completa.
-- [ ] Respaldos automáticos (`pg_dump` + volumen).
-- [ ] Documentación de usuario final.
+### ✅ F8 — Pulido (completa)
+- `app/(app)/reports/accuracy/{page.tsx,variance.ts,actions.ts,weight-adjust-dialog.tsx}`: informe de precisión estimado vs. real por pedido/línea (varianza de gramos y CLP), con ajuste manual por pesaje real de la bobina (`weight-adjust-dialog.tsx` + Server Action) cuando el descuento automático de Spoolman no coincide con lo pesado en la balanza. Entrada "Precisión" agregada al `app-sidebar.tsx`.
+- `docs/scripts/backup.sh` + `docs/backups.md`: respaldo real (`pg_dump` de Postgres + `tar` de `GCODE_STORAGE_DIR`), rotación por antigüedad vía `BACKUP_RETENTION_DAYS`, destino configurable vía `BACKUP_DIR` (ambas agregadas a `.env.example`).
+- `docs/manual-usuario.md`: documentación de usuario final en español, flujo completo (pedidos, filamento, cola, etiquetas, precisión, respaldos).
+- Auditoría WCAG 2.2 AA sobre toda la app: contraste (`globals.css`), `aria-label` en trigger/clear/remove-chip del combobox (`components/ui/combobox.tsx`), foco visible en el botón de eliminar foto (`orders/[id]/photo-manager.tsx`), landmark `<main>` en la página pública (`app/p/[token]/page.tsx`), `aria-hidden` en swatches decorativos de color (`spool-section.tsx`, `filament-section.tsx`, `label-designer.tsx`), confirmación por toast al copiar el link público (`public-link-panel.tsx`), textos de `data-table.tsx` traducidos a español. Suite `apps/web/e2e/a11y.spec.ts` (Playwright + `@axe-core/playwright`) contra light/dark en las rutas principales — **0 violaciones**, re-verificado tras integrar los tres trabajos de F8. `vitest.config.ts` excluye `e2e/**` para no chocar con Vitest.
+
+**Bugs reales encontrados y corregidos**: `FilamentConsumption.grams` es `Int` en el schema, pero `finalize-job.ts` redondeaba a milésimas (`Math.round(actualGrams * 1000) / 1000`) antes de guardar — el redondeo era ilusorio porque Postgres igual truncaba la fracción; ahora se redondea una sola vez a gramos enteros (`Math.round(actualGrams)`), la unidad real del ledger. Contraste insuficiente de `--muted-foreground`; controles del combobox sin nombre accesible; foco no visible en el botón de eliminar foto; página pública sin landmark `<main>`; swatches de color decorativos expuestos a lectores de pantalla como contenido.
+
+**Pendiente declarado (decisión de arquitectura, no corregido en F8)**: ~12 formularios muestran el error de servidor con `role="alert"` genérico, sin `aria-describedby`/`aria-invalid` ligado al campo que falló. Corregirlo bien requiere que las Server Actions devuelvan qué campo específico falló (no solo un string de error), lo que implica cambiar el contrato de retorno de esas actions — se deja para una iteración futura en vez de un parche superficial.
 
 ---
 

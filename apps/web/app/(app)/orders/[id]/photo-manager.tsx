@@ -78,7 +78,7 @@ export function PhotoManager({ orderId, photos }: { orderId: string; photos: Pho
                   size="icon"
                   aria-label="Eliminar foto"
                   disabled={pending}
-                  className="absolute top-1 right-1 size-6 opacity-0 group-hover:opacity-100"
+                  className="absolute top-1 right-1 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
                   onClick={() =>
                     startTransition(async () => {
                       const result = await deletePhoto(photo.id, orderId);

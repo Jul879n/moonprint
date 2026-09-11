@@ -30,6 +30,7 @@ export function PublicLinkPanel({ orderId, hasLink }: { orderId: string; hasLink
               onClick={() => {
                 navigator.clipboard.writeText(newUrl);
                 setCopied(true);
+                toast.success("Link copiado");
                 setTimeout(() => setCopied(false), 2000);
               }}
             >

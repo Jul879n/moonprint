@@ -129,6 +129,7 @@ export function FilamentSection({
               <div className="flex items-center gap-2 font-medium">
                 {f.color_hex && (
                   <span
+                    aria-hidden="true"
                     className="inline-block size-3 rounded-full border"
                     style={{ backgroundColor: `#${f.color_hex}` }}
                   />
