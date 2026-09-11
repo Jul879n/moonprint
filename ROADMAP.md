@@ -82,13 +82,13 @@ La idea original era "mezclar" dos proyectos de terceros — **filaops** (BLB3DP
 
 ---
 
-### ⬜ F4 — Simulador + worker + telemetría en vivo
-- [ ] `apps/moonraker-sim`: servidor Node que implementa el subconjunto de Moonraker usado por el worker (máquina de estados, temperaturas simuladas, `SIM_SPEED` configurable).
-- [ ] Escenarios: `happy`, `pause_resume`, `cancel_midway`, `klippy_shutdown`, `thermal_error`, `ws_drop`, `duplicate_history`, `slow_finish`, `offline`.
-- [ ] `apps/worker`: conexión WebSocket JSON-RPC a Moonraker, handshake + `printer.objects.subscribe`, reconexión con backoff.
-- [ ] `pg_notify` del worker → `/api/events` (SSE) con un único cliente `LISTEN` y fan-out en proceso.
-- [ ] Dashboard con estado real, progreso, temperaturas, ETA — reemplaza el contenido placeholder de `dashboard-01`.
-- **Verificable cuando**: el dashboard refleja el estado del simulador en <1s; matar el simulador muestra "sin conexión"; al revivirlo, reconecta solo.
+### ✅ F4 — Simulador + worker + telemetría en vivo (completa)
+- `apps/moonraker-sim`: JSON-RPC 2.0 sobre WebSocket + HTTP (handshake, `subscribe`/`query`, upload real con `@app3d/gcode`, historial), máquina de estados con temperaturas simuladas y 9 escenarios (`happy`, `pause_resume`, `cancel_midway`, `klippy_shutdown`, `thermal_error`, `ws_drop`, `duplicate_history`, `slow_finish`, `offline`). 6 tests reales.
+- `apps/worker`: `MoonrakerClient` (reconexión con backoff+jitter, sin idempotencia propia — eso vive en la capa de finalización para no invalidar el escenario `duplicate_history`), `PrinterSync` (throttle 1/s salvo cambios de estado), `NotifyClient` (`pg_notify`). 4 tests reales contra el simulador real (handshake, desconexión, `ws_drop` a mitad de trabajo real, `offline`).
+- `apps/web`: `/api/events` (SSE, un solo `LISTEN` por proceso con fan-out), `/api/printer/snapshot`, `usePrinterStream`, `PrinterStatusCard` en el dashboard.
+- Sidebar compartido vía `app/(app)/layout.tsx` (bug real corregido: cada página vivía aislada, sin navegación).
+- Errores reportados a GlitchTip (protocolo Sentry) desde el worker y desde Next (`instrumentation.ts`, `@sentry/nextjs`) — `SENTRY_DSN` vacío = desactivado.
+- **Verificado real**: impresión real subida al simulador → dashboard muestra "Imprimiendo" con progreso y temperaturas en vivo sin recargar la página; simulador muerto → "Sin conexión" propagado por SSE; revivido → el worker reconecta solo (backoff exponencial visible en los logs) y el dashboard vuelve a "Lista".
 
 ### ⬜ F5 — Cola y ciclo de vida
 - [ ] Encolar trabajos desde una línea de pedido, prioridad, subida real a Moonraker.

@@ -1,0 +1,29 @@
+{
+  "name": "@app3d/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@app3d/db": "workspace:*",
+    "@app3d/shared": "workspace:*",
+    "@app3d/spoolman": "workspace:*",
+    "@sentry/node": "10.74.0",
+    "pg": "8.23.0",
+    "ws": "8.21.3"
+  },
+  "devDependencies": {
+    "@app3d/moonraker-sim": "workspace:*",
+    "@types/node": "24.13.4",
+    "@types/pg": "8.23.1",
+    "@types/ws": "8.18.1",
+    "tsx": "4.23.13",
+    "typescript": "7.0.2",
+    "vitest": "5.0.0"
+  }
+}
