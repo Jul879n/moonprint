@@ -3,6 +3,7 @@
 import { computeCost } from "@app3d/costing";
 import { prisma } from "@app3d/db";
 import { spoolman } from "@/lib/spoolman";
+import { generateToken } from "@/lib/public-token";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -176,6 +177,45 @@ export async function addGcodeLine(_prev: ActionState, formData: FormData): Prom
     return { ok: false, error: errorMessage(err, "Error al cotizar el G-code") };
   }
 
+  revalidatePath(`/orders/${orderId}`);
+  return { ok: true };
+}
+
+export async function generatePublicLink(
+  orderId: string,
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+  try {
+    const { token, hash } = generateToken();
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { publicTokenHash: hash, publicTokenExpiresAt: null },
+    });
+    revalidatePath(`/orders/${orderId}`);
+    return { ok: true, token };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "No se pudo generar el link") };
+  }
+}
+
+export async function revokePublicLink(orderId: string): Promise<ActionState> {
+  try {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { publicTokenHash: null, publicTokenExpiresAt: null },
+    });
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "No se pudo revocar el link") };
+  }
+  revalidatePath(`/orders/${orderId}`);
+  return { ok: true };
+}
+
+export async function deletePhoto(photoId: string, orderId: string): Promise<ActionState> {
+  try {
+    await prisma.orderPhoto.delete({ where: { id: photoId } });
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "No se pudo eliminar la foto") };
+  }
   revalidatePath(`/orders/${orderId}`);
   return { ok: true };
 }

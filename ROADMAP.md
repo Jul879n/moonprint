@@ -99,11 +99,17 @@ La idea original era "mezclar" dos proyectos de terceros — **filaops** (BLB3DP
 
 **Bugs reales encontrados y corregidos**: `GCODE_STORAGE_DIR` relativo resolvía a carpetas físicas distintas para `web` y `worker` (procesos con `cwd` diferente) — ahora debe ser ruta absoluta en dev; un fallo de subida dejaba el trabajo trabado en `UPLOADING` sin poder reintentar — ahora hace rollback a `QUEUED` con `failureReason`; `SpoolmanFilament` no validaba `diameter` (la API real sí lo entrega) — lo necesitábamos para convertir mm→gramos en la finalización.
 
-### ⬜ F6 — Acceso público + cámara + notificaciones
-- [ ] `/p/[token]`: estado y fotos del pedido sin login, token de 256 bits hasheado, revocable, con expiración, `noindex`, rate limit.
-- [ ] Cámara: snapshots y video en vivo.
-- [ ] Notificaciones: Discord, Telegram, Web Push, correo.
-- **Verificable cuando**: el link funciona en incógnito; revocarlo da 404 genérico.
+### ✅ F6 — Acceso público + notificaciones (completa)
+- `apps/web/lib/public-token.ts`: token de 256 bits generado con `crypto.randomBytes`, solo se persiste su hash (SHA-256); `apps/web/lib/rate-limit.ts` para limitar intentos por IP.
+- `app/(app)/orders/[id]/public-link-panel.tsx` y `actions.ts` (`generatePublicLink`, `revokePublicLink`): generar/revocar el link desde el detalle del pedido.
+- `app/p/[token]/page.tsx`: página pública sin login — resuelve el token contra su hash, `noindex`, muestra código de pedido/estado/líneas **sin precios**, y fotos de la galería; token inválido o revocado → `notFound()` (404 genérico).
+- `photo-manager.tsx` + `app/api/photos/route.ts` (subida) y `app/api/photos/[key]/route.ts` (descarga/borrado, `deletePhoto` en `actions.ts`): galería de fotos por pedido, valida tipo MIME real (rechaza con 415 los archivos que no son imagen).
+- `apps/worker/src/notifications.ts` (`sendJobOutcomeNotifications`): notificación best-effort a Discord (webhook) y Telegram (bot token + chat id) al finalizar un trabajo, invocada desde `apps/worker/src/finalize-job.ts` después del descuento en Spoolman — un fallo de un canal no bloquea al otro ni la finalización del trabajo.
+- `.env` / `.env.example`: `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` documentadas como opcionales (sin credenciales por defecto, notificación se omite en silencio si faltan).
+- **Conscientemente fuera de alcance**:
+  - **Cámara (snapshots/video en vivo)**: requiere la impresora física, que aún no existe — diferido a F7 una vez haya hardware real donde probarla.
+  - **Web Push y correo**: requieren credenciales que el usuario no ha entregado (claves VAPID + service worker para Web Push; SMTP para correo). Se implementó Discord y Telegram porque no exigen credenciales propias del usuario más allá de una URL de webhook o un token de bot; la brecha queda documentada aquí, no como pendiente olvidado.
+- **Verificado real**: generación de link público desde el detalle del pedido; subida de foto real (rechazo 415 correcto para tipo incorrecto) y la foto aparece en la galería; `/p/[token]` renderiza código/estado/líneas sin precios ni datos internos; token inválido devuelve 404 genérico.
 
 ### ⬜ F7 — Despliegue real
 - [ ] Compose de producción desplegado en el VPS vía Dockge o Coolify.

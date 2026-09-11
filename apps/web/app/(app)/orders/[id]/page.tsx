@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { GcodeUploadForm } from "./gcode-upload-form";
 import { ManualLineForm } from "./manual-line-form";
 import { OrderLineRow } from "./order-line-row";
+import { PhotoManager } from "./photo-manager";
+import { PublicLinkPanel } from "./public-link-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       include: {
         customer: true,
         lines: { include: { quote: true, gcodeFile: true, jobs: true } },
+        photos: true,
       },
     }),
     spoolman.listSpools(),
@@ -71,6 +74,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       <div className="grid gap-6 md:grid-cols-2">
         <GcodeUploadForm orderId={order.id} spools={activeSpools} />
         <ManualLineForm orderId={order.id} />
+        <PublicLinkPanel orderId={order.id} hasLink={order.publicTokenHash !== null} />
+        <PhotoManager orderId={order.id} photos={order.photos} />
       </div>
     </div>
   );

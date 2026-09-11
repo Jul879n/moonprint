@@ -2,6 +2,7 @@ import { computeCost, type CostingProfileInput } from "@app3d/costing";
 import { prisma, Prisma } from "@app3d/db";
 import type { SpoolmanClient } from "@app3d/spoolman";
 import type { HistoryJob } from "./moonraker-client";
+import { sendJobOutcomeNotifications } from "./notifications";
 
 const STATUS_MAP: Record<string, "COMPLETED" | "CANCELLED" | "FAILED"> = {
   completed: "COMPLETED",
@@ -34,7 +35,7 @@ export async function finalizeJob(
       moonrakerFilename: job.filename,
       status: { in: ["PRINTING", "PAUSED"] },
     },
-    include: { estimate: true, spoolRef: true, orderLine: { include: { order: true } } },
+    include: { estimate: true, spoolRef: true, printer: true, orderLine: { include: { order: true } } },
   });
   // Un trabajo ad-hoc (subido fuera de nuestra cola) no tiene fila que cerrar.
   if (!printJob || !printJob.spoolRef) return;
@@ -137,5 +138,11 @@ export async function finalizeJob(
   // pasada — nunca se descuenta dos veces frente a un evento duplicado.
   if (!alreadyProcessed) {
     await spoolman.useSpool(printJob.spoolRef.spoolmanSpoolId, actualGrams);
+    await sendJobOutcomeNotifications({
+      printerName: printJob.printer.name,
+      filename: job.filename,
+      status,
+      orderCode: printJob.orderLine?.order.code ?? null,
+    });
   }
 }
