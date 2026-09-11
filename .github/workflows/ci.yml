@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-trixie
+        env:
+          POSTGRES_USER: app3d
+          POSTGRES_PASSWORD: app3d_dev
+          POSTGRES_DB: app3d
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      spoolman:
+        image: ghcr.io/donkie/spoolman:latest
+        ports:
+          - 7912:8000
+    env:
+      DATABASE_URL: postgresql://app3d:app3d_dev@localhost:5432/app3d
+      SPOOLMAN_URL: http://localhost:7912
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.21.0"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.3.4"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @app3d/db run generate
+      - run: pnpm --filter @app3d/db exec prisma migrate deploy
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm --filter @app3d/web run build

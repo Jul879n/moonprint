@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Prisma 7: la URL de conexión ya no vive aquí, sino en prisma.config.ts
+// (para Migrate) y en el adapter que recibe PrismaClient (para el runtime).
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Impresora ----------
+
+model Printer {
+  id             String    @id @default(cuid())
+  name           String
+  moonrakerUrl   String // p.ej. https://depto-printer.example.com
+  apiKey         String? // Moonraker X-Api-Key
+  cfAccessId     String? // CF-Access-Client-Id
+  cfAccessSecret String? // CF-Access-Client-Secret
+  powerPrintingW Int       @default(120)
+  powerIdleW     Int       @default(8)
+  autoStartQueue Boolean   @default(false) // requiere confirmar cama libre
+  lastState      String? // ready|printing|paused|complete|cancelled|error|offline
+  lastSeenAt     DateTime?
+  lastSnapshot   Json?
+  jobs           PrintJob[]
+}
+
+// ---------- Inventario de filamento (Spoolman es el almacén; esto es espejo + ledger) ----------
+
+/// Espejo mínimo de una bobina que vive en Spoolman. No duplica remainingGrams:
+/// eso se consulta a Spoolman. Sirve para relacionar trabajos/pedidos y para
+/// cachear el costo por gramo vigente al momento de imprimir.
+model SpoolRef {
+  id               String   @id @default(cuid())
+  spoolmanSpoolId  Int      @unique
+  materialName     String
+  colorName        String
+  colorHex         String?
+  costPerGramCLP   Int
+  lowStockG        Int      @default(150)
+  cachedAt         DateTime @default(now())
+  consumptions     FilamentConsumption[]
+  jobs             PrintJob[]
+}
+
+enum ConsumptionReason {
+  PRINT
+  PURGE
+  WASTE
+  ADJUSTMENT
+}
+
+/// Ledger inmutable. La cantidad real restante vive en Spoolman; esta tabla
+/// es la fuente de auditoría y de idempotencia del descuento.
+model FilamentConsumption {
+  id         String            @id @default(cuid())
+  spoolRefId String
+  spoolRef   SpoolRef          @relation(fields: [spoolRefId], references: [id])
+  grams      Int // positivo = descuenta; negativo = corrección al alza
+  reason     ConsumptionReason
+  printJobId String?
+  printJob   PrintJob?         @relation(fields: [printJobId], references: [id])
+  note       String?
+  createdAt  DateTime          @default(now())
+
+  /// idempotencia: un único asiento PRINT por trabajo
+  @@unique([printJobId, reason])
+  @@index([spoolRefId, createdAt])
+}
+
+// ---------- Catálogo ----------
+
+model Item {
+  id                String      @id @default(cuid())
+  sku               String      @unique
+  name              String
+  description       String?
+  postProcessMin    Int         @default(0)
+  files             GcodeFile[]
+  lines             OrderLine[]
+}
+
+model GcodeFile {
+  id               String          @id @default(cuid())
+  itemId           String?
+  item             Item?           @relation(fields: [itemId], references: [id])
+  originalName     String
+  storageKey       String // ruta relativa en el volumen /data/gcode
+  sizeBytes        BigInt
+  sha256           String          @unique // dedupe de subidas
+  slicer           String?
+  estimatedSeconds Int?
+  layerCount       Int?
+  objectCount      Int?
+  objectNames      String[] // EXCLUDE_OBJECT_DEFINE
+  thumbnailKey     String?
+  parseWarnings    String[]
+  parsedAt         DateTime        @default(now())
+  filaments        GcodeFilament[]
+  jobs             PrintJob[]
+  lines            OrderLine[]
+}
+
+model GcodeFilament {
+  id            String    @id @default(cuid())
+  gcodeFileId   String
+  gcodeFile     GcodeFile @relation(fields: [gcodeFileId], references: [id], onDelete: Cascade)
+  extruderIndex Int       @default(0)
+  grams         Decimal   @db.Decimal(9, 3)
+  lengthMm      Decimal?  @db.Decimal(12, 3)
+
+  @@unique([gcodeFileId, extruderIndex])
+}
+
+// ---------- Cola y trabajos ----------
+// La cola NO es una tabla aparte: es PrintJob where status=QUEUED
+// order by priority desc, queuedAt asc.
+
+enum PrintJobStatus {
+  QUEUED
+  UPLOADING
+  PRINTING
+  PAUSED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model PrintJob {
+  id          String         @id @default(cuid())
+  printerId   String
+  printer     Printer        @relation(fields: [printerId], references: [id])
+  gcodeFileId String
+  gcodeFile   GcodeFile      @relation(fields: [gcodeFileId], references: [id])
+  orderLineId String?
+  orderLine   OrderLine?     @relation(fields: [orderLineId], references: [id])
+  spoolRefId  String?
+  spoolRef    SpoolRef?      @relation(fields: [spoolRefId], references: [id])
+
+  status      PrintJobStatus @default(QUEUED)
+  priority    Int            @default(0) // mayor = antes
+  progress    Decimal        @db.Decimal(5, 4) @default(0)
+
+  moonrakerFilename String?
+  moonrakerJobId    String? // job_id del history de Moonraker
+  queuedAt          DateTime  @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  etaAt             DateTime?
+
+  estimatedSeconds Int?
+  estimatedGrams   Decimal? @db.Decimal(9, 3)
+  actualSeconds    Int?
+  actualGrams      Decimal? @db.Decimal(9, 3)
+  failureReason    String?
+
+  estimateId String?       @unique
+  estimate   CostSnapshot? @relation("est", fields: [estimateId], references: [id])
+  actualId   String?       @unique
+  actual     CostSnapshot? @relation("act", fields: [actualId], references: [id])
+
+  consumptions FilamentConsumption[]
+
+  /// idempotencia frente a eventos de history duplicados
+  @@unique([printerId, moonrakerJobId])
+  /// orden de la cola
+  @@index([status, priority, queuedAt])
+}
+
+// ---------- Clientes y pedidos ----------
+
+model Customer {
+  id    String  @id @default(cuid())
+  name  String
+  email String?
+  phone String?
+  rut   String?
+  notes String?
+  orders Order[]
+
+  @@index([name])
+}
+
+enum OrderStatus {
+  DRAFT
+  QUOTED
+  APPROVED
+  IN_PRODUCTION
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  code       String      @unique // p.ej. P-2026-0042
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  status     OrderStatus @default(DRAFT)
+  dueAt      DateTime?
+  notes      String?
+
+  /// se guarda solo el hash sha256; el token en claro se muestra una única vez
+  publicTokenHash      String?   @unique
+  publicTokenExpiresAt DateTime?
+
+  totalNetCLP   Int      @default(0)
+  totalGrossCLP Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  lines  OrderLine[]
+  photos OrderPhoto[]
+
+  @@index([status, dueAt])
+}
+
+model OrderLine {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId       String?
+  item         Item?         @relation(fields: [itemId], references: [id])
+  gcodeFileId  String?
+  gcodeFile    GcodeFile?    @relation(fields: [gcodeFileId], references: [id])
+  description  String
+  quantity     Int           @default(1)
+  unitPriceCLP Int
+  quoteId      String?       @unique
+  quote        CostSnapshot? @relation("quote", fields: [quoteId], references: [id])
+  jobs         PrintJob[]
+}
+
+model OrderPhoto {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  storageKey    String
+  caption       String?
+  publicVisible Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+// ---------- Costeo ----------
+
+model CostingProfile {
+  id                   String   @id @default(cuid())
+  name                 String
+  isDefault            Boolean  @default(false)
+  electricityCLPkWh    Int // p.ej. 160
+  machineCostCLP       Int // compra de la impresora
+  machineLifetimeHours Int      @default(5000)
+  maintenanceCLPYear   Int      @default(0)
+  annualUseHours       Int      @default(1000)
+  failureRatePct       Decimal  @db.Decimal(5, 4) @default(0.07)
+  laborCLPHour         Int
+  setupMinutes         Int      @default(10)
+  consumablesCLPJob    Int      @default(0)
+  overheadPct          Decimal  @db.Decimal(5, 4) @default(0)
+  marginPct            Decimal  @db.Decimal(5, 4) @default(0.40)
+  vatPct               Decimal  @db.Decimal(5, 4) @default(0.19)
+  updatedAt            DateTime @updatedAt
+}
+
+enum CostKind {
+  ESTIMATE
+  ACTUAL
+}
+
+/// Inmutable: congela los parámetros usados. Una cotización histórica nunca cambia.
+model CostSnapshot {
+  id             String   @id @default(cuid())
+  kind           CostKind
+  profileId      String?
+  profileFrozen  Json // copia completa del CostingProfile usado
+  seconds        Int
+  grams          Decimal  @db.Decimal(9, 3)
+  filamentCLP    Int
+  energyCLP      Int
+  machineCLP     Int
+  laborSetupCLP  Int
+  laborPostCLP   Int
+  consumablesCLP Int
+  riskCLP        Int
+  overheadCLP    Int
+  costTotalCLP   Int
+  marginCLP      Int
+  priceNetCLP    Int
+  priceGrossCLP  Int
+  createdAt      DateTime @default(now())
+
+  estJob    PrintJob?  @relation("est")
+  actJob    PrintJob?  @relation("act")
+  quoteLine OrderLine? @relation("quote")
+}

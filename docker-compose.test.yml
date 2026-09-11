@@ -1,0 +1,26 @@
+# Ambiente de TEST: aislado de dev (puertos y volúmenes propios) para que
+# correr la suite de integración nunca contamine los datos con los que se
+# prueba la UI manualmente en docker-compose.dev.yml. Efímero por diseño:
+# sin volúmenes nombrados persistentes, se descarta entre corridas.
+name: app3d-test
+
+services:
+  postgres-test:
+    image: postgres:18-trixie
+    environment:
+      POSTGRES_USER: app3d
+      POSTGRES_PASSWORD: app3d_test
+      POSTGRES_DB: app3d_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql
+
+  spoolman-test:
+    image: ghcr.io/donkie/spoolman:latest
+    environment:
+      TZ: America/Santiago
+    ports:
+      - "127.0.0.1:7913:8000"
+    tmpfs:
+      - /home/app/.local/share/spoolman

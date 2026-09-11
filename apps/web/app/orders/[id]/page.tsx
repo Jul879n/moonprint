@@ -1,0 +1,71 @@
+import { prisma } from "@app3d/db";
+import { spoolman } from "@/lib/spoolman";
+import { notFound } from "next/navigation";
+import { GcodeUploadForm } from "./gcode-upload-form";
+import { ManualLineForm } from "./manual-line-form";
+import { OrderLineRow } from "./order-line-row";
+
+export const dynamic = "force-dynamic";
+
+const clpFormatter = new Intl.NumberFormat("es-CL", {
+  style: "currency",
+  currency: "CLP",
+  maximumFractionDigits: 0,
+});
+
+export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [order, spools] = await Promise.all([
+    prisma.order.findUnique({
+      where: { id },
+      include: { customer: true, lines: { include: { quote: true, gcodeFile: true } } },
+    }),
+    spoolman.listSpools(),
+  ]);
+  if (!order) notFound();
+
+  const activeSpools = spools.filter((s) => !s.archived);
+
+  return (
+    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-6">
+      <div>
+        <h1 className="text-2xl font-semibold">{order.code}</h1>
+        <p className="text-muted-foreground text-sm">{order.customer.name}</p>
+      </div>
+
+      <div className="divide-y rounded-lg border">
+        {order.lines.length === 0 && (
+          <p className="text-muted-foreground p-6 text-sm">Sin líneas todavía.</p>
+        )}
+        {order.lines.map((line) => (
+          <OrderLineRow
+            key={line.id}
+            orderId={order.id}
+            line={{
+              id: line.id,
+              description: line.description,
+              quantity: line.quantity,
+              unitPriceCLP: line.unitPriceCLP,
+              quote: line.quote
+                ? { seconds: line.quote.seconds, grams: line.quote.grams.toNumber() }
+                : null,
+            }}
+          />
+        ))}
+        <div className="flex items-center justify-between p-4 font-medium">
+          <span>Total neto</span>
+          <span>{clpFormatter.format(order.totalNetCLP)}</span>
+        </div>
+        <div className="text-muted-foreground flex items-center justify-between p-4 text-sm">
+          <span>Total con IVA</span>
+          <span>{clpFormatter.format(order.totalGrossCLP)}</span>
+        </div>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <GcodeUploadForm orderId={order.id} spools={activeSpools} />
+        <ManualLineForm orderId={order.id} />
+      </div>
+    </div>
+  );
+}

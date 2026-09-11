@@ -1,0 +1,22 @@
+# Auto-generated context docs
+.reposynapse/
+
+# Dependencias y build
+node_modules/
+.next/
+dist/
+*.tsbuildinfo
+
+# Prisma
+apps/**/prisma/migrations/.gitkeep
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Datos locales (G-code, miniaturas, fotos)
+data/
+
+# Editor / OS
+.DS_Store

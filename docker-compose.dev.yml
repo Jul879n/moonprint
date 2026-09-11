@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app3d
+      POSTGRES_PASSWORD: app3d_dev
+      POSTGRES_DB: app3d
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18+ monta en /var/lib/postgresql (no /var/lib/postgresql/data)
+      - app3d-dev-postgres:/var/lib/postgresql
+
+  # Publicado SOLO en 127.0.0.1 y SOLO en dev: `pnpm dev` corre en el host, no
+  # en Docker, y necesita alcanzar Spoolman. En producción (docker-compose.yml)
+  # va sin puerto publicado, dentro de la red interna — la app y el worker
+  # también corren como contenedores ahí.
+  spoolman:
+    image: ghcr.io/donkie/spoolman:latest
+    restart: unless-stopped
+    environment:
+      TZ: America/Santiago
+    ports:
+      - "127.0.0.1:7912:8000"
+    volumes:
+      - app3d-dev-spoolman:/home/app/.local/share/spoolman
+
+volumes:
+  app3d-dev-postgres:
+  app3d-dev-spoolman:
