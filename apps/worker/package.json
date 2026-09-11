@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@app3d/costing": "workspace:*",
     "@app3d/db": "workspace:*",
     "@app3d/shared": "workspace:*",
     "@app3d/spoolman": "workspace:*",

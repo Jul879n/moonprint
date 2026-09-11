@@ -15,7 +15,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { LayoutDashboardIcon, UsersIcon, PackageIcon, SpoolIcon, ClipboardListIcon, CalculatorIcon, TagIcon, CameraIcon, FileTextIcon, Settings2Icon, CircleHelpIcon, SearchIcon, DatabaseIcon, FileChartColumnIcon, FileIcon, CommandIcon } from "lucide-react"
+import { LayoutDashboardIcon, UsersIcon, PackageIcon, SpoolIcon, ClipboardListIcon, ListOrderedIcon, CalculatorIcon, TagIcon, CameraIcon, FileTextIcon, Settings2Icon, CircleHelpIcon, SearchIcon, DatabaseIcon, FileChartColumnIcon, FileIcon, CommandIcon } from "lucide-react"
 
 const data = {
   user: {
@@ -48,6 +48,11 @@ const data = {
       title: "Pedidos",
       url: "/orders",
       icon: <ClipboardListIcon />,
+    },
+    {
+      title: "Cola",
+      url: "/queue",
+      icon: <ListOrderedIcon />,
     },
     {
       title: "Costeo",

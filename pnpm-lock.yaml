@@ -261,6 +261,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@app3d/costing':
+        specifier: workspace:*
+        version: link:../../packages/costing
       '@app3d/db':
         specifier: workspace:*
         version: link:../../packages/db

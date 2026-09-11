@@ -12,4 +12,5 @@ export const config = {
   cfAccessClientSecret: process.env.CF_ACCESS_CLIENT_SECRET || undefined,
   workerToken: required("WORKER_TOKEN"),
   port: Number(process.env.WORKER_PORT ?? 8080),
+  spoolmanUrl: required("SPOOLMAN_URL"),
 };

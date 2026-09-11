@@ -18,7 +18,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const [order, spools] = await Promise.all([
     prisma.order.findUnique({
       where: { id },
-      include: { customer: true, lines: { include: { quote: true, gcodeFile: true } } },
+      include: {
+        customer: true,
+        lines: { include: { quote: true, gcodeFile: true, jobs: true } },
+      },
     }),
     spoolman.listSpools(),
   ]);
@@ -41,11 +44,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <OrderLineRow
             key={line.id}
             orderId={order.id}
+            spools={activeSpools}
             line={{
               id: line.id,
               description: line.description,
               quantity: line.quantity,
               unitPriceCLP: line.unitPriceCLP,
+              gcodeFileId: line.gcodeFileId,
+              queued: line.jobs.length > 0,
               quote: line.quote
                 ? { seconds: line.quote.seconds, grams: line.quote.grams.toNumber() }
                 : null,

@@ -10,6 +10,7 @@ const fixtureSpool = {
     price: 12000,
     weight: 1000,
     density: 1.24,
+    diameter: 1.75,
     color_hex: "000000",
   },
   remaining_weight: 850,

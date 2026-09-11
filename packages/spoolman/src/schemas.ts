@@ -16,6 +16,7 @@ export const spoolmanFilament = z.object({
   price: z.number().nullable().optional(),
   weight: z.number(), // gramos totales del rollo lleno
   density: z.number(),
+  diameter: z.number(),
   // Spoolman omite el campo por completo (no lo manda como null) cuando no
   // hay color configurado; se acepta ambos casos.
   color_hex: z.string().nullable().optional(),

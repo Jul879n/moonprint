@@ -90,11 +90,14 @@ La idea original era "mezclar" dos proyectos de terceros — **filaops** (BLB3DP
 - Errores reportados a GlitchTip (protocolo Sentry) desde el worker y desde Next (`instrumentation.ts`, `@sentry/nextjs`) — `SENTRY_DSN` vacío = desactivado.
 - **Verificado real**: impresión real subida al simulador → dashboard muestra "Imprimiendo" con progreso y temperaturas en vivo sin recargar la página; simulador muerto → "Sin conexión" propagado por SSE; revivido → el worker reconecta solo (backoff exponencial visible en los logs) y el dashboard vuelve a "Lista".
 
-### ⬜ F5 — Cola y ciclo de vida
-- [ ] Encolar trabajos desde una línea de pedido, prioridad, subida real a Moonraker.
-- [ ] `finalizeJob`: transacción que cierra el trabajo, asienta el ledger, descuenta en Spoolman, genera el snapshot de costo real, avanza el pedido.
-- [ ] Idempotencia verificada: `duplicate_history` no descuenta dos veces; `ws_drop` durante una impresión cierra bien al reconectar.
-- **Verificable cuando**: escenario `happy` completo de punta a punta contra el simulador.
+### ✅ F5 — Cola y ciclo de vida (completa)
+- `/queue`: encolar desde una línea de pedido (bobina + prioridad, cotización congelada en un `CostSnapshot(ESTIMATE)`), subir/pausar/reanudar/cancelar reales vía `apps/worker` (`MoonrakerHttp`, subida con `openAsBlob` — nunca carga el archivo completo en memoria), reordenar prioridad.
+- `finalizeJob`: transacción atómica — ledger (`FilamentConsumption`, único punto de idempotencia real vía `@@unique([printJobId, reason])`) → `CostSnapshot(ACTUAL)` con el mismo perfil congelado que la estimación → avance automático del pedido a `READY` cuando todas sus líneas terminan. El descuento en Spoolman ocurre **fuera** de la transacción y solo si el ledger se escribió por primera vez (nunca dos veces frente a un evento duplicado).
+- Catch-up al reconectar: compara trabajos `PRINTING`/`PAUSED` contra `/server/history/list` real.
+- Bus web→worker: `POST /commands/*` con `Authorization: Bearer WORKER_TOKEN`, consolidado en el mismo servidor HTTP que expone `/healthz`.
+- **Verificado real de punta a punta** (simulador con `SIM_SPEED=6000`): encolar → subir G-code real → imprimir → `PrintJob` COMPLETED (17.3 g reales, casi exacto a la estimación) → ledger escrito → Spoolman descontado de verdad (1000 g → 982.7 g) → pedido avanzado solo a `READY`.
+
+**Bugs reales encontrados y corregidos**: `GCODE_STORAGE_DIR` relativo resolvía a carpetas físicas distintas para `web` y `worker` (procesos con `cwd` diferente) — ahora debe ser ruta absoluta en dev; un fallo de subida dejaba el trabajo trabado en `UPLOADING` sin poder reintentar — ahora hace rollback a `QUEUED` con `failureReason`; `SpoolmanFilament` no validaba `diameter` (la API real sí lo entrega) — lo necesitábamos para convertir mm→gramos en la finalización.
 
 ### ⬜ F6 — Acceso público + cámara + notificaciones
 - [ ] `/p/[token]`: estado y fotos del pedido sin login, token de 256 bits hasheado, revocable, con expiración, `noindex`, rate limit.
