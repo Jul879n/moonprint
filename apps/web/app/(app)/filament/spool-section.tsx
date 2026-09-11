@@ -1,6 +1,17 @@
 "use client";
 
 import type { SpoolmanFilament, SpoolmanSpool } from "@app3d/spoolman";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,10 +25,25 @@ import {
 import { Label } from "@/components/ui/label";
 import { ComboboxField } from "@/components/combobox-field";
 import { Input } from "@/components/ui/input";
-import { ArchiveIcon, PlusIcon } from "lucide-react";
+import { spoolStockTone, type StatusTone } from "@/lib/status-tone";
+import { ArchiveIcon, PlusIcon, SpoolIcon } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { archiveSpool, createSpool } from "./actions";
+
+const STOCK_TONE_ICON_CLASS: Record<StatusTone, string> = {
+  success: "text-green-600 dark:text-green-500",
+  warning: "text-amber-600 dark:text-amber-500",
+  danger: "text-red-600 dark:text-red-500",
+  neutral: "text-muted-foreground",
+};
+
+const STOCK_TONE_LABEL: Record<StatusTone, string> = {
+  success: "Stock ok",
+  warning: "Stock bajo",
+  danger: "Stock crítico",
+  neutral: "Sin datos de stock",
+};
 
 export function SpoolSection({
   spools,
@@ -29,7 +55,6 @@ export function SpoolSection({
   const [state, formAction, pending] = useActionState(createSpool, { ok: true });
   const [open, setOpen] = useState(false);
   const wasPending = useRef(false);
-  const [archiving, startArchive] = useTransition();
 
   useEffect(() => {
     if (wasPending.current && !pending && state.ok) setOpen(false);
@@ -97,7 +122,8 @@ export function SpoolSection({
           const remaining = spool.remaining_weight ?? 0;
           const total = spool.filament.weight;
           const pct = total > 0 ? Math.max(0, Math.min(100, (remaining / total) * 100)) : 0;
-          const low = remaining < 150;
+          const tone = spoolStockTone(remaining, total);
+          const low = tone !== "success";
           return (
             <div key={spool.id} className="flex items-center justify-between gap-4 p-4">
               <div className="min-w-0 flex-1">
@@ -124,28 +150,60 @@ export function SpoolSection({
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {Math.round(remaining)} g restantes de {total} g{low ? " · stock bajo" : ""}
+                <p className="text-muted-foreground mt-1 flex items-center gap-1.5 text-sm">
+                  <SpoolIcon aria-hidden="true" className={`size-4 shrink-0 ${STOCK_TONE_ICON_CLASS[tone]}`} />
+                  {Math.round(remaining)} g restantes de {total} g · {STOCK_TONE_LABEL[tone]}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Archivar bobina ${spool.id}`}
-                disabled={archiving}
-                onClick={() =>
-                  startArchive(async () => {
-                    const result = await archiveSpool(spool.id);
-                    if (!result.ok) toast.error(result.error);
-                  })
-                }
-              >
-                <ArchiveIcon />
-              </Button>
+              <ArchiveSpoolButton spoolId={spool.id} />
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+function ArchiveSpoolButton({ spoolId }: { spoolId: number }) {
+  const [archiving, startArchive] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  return (
+    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialogTrigger
+        render={
+          <Button variant="ghost" size="icon" aria-label={`Archivar bobina ${spoolId}`}>
+            <ArchiveIcon />
+          </Button>
+        }
+      />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Archivar la bobina {spoolId}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Dejará de estar disponible para nuevos pedidos y etiquetas.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={archiving}
+            onClick={(e) => {
+              e.preventDefault();
+              startArchive(async () => {
+                const result = await archiveSpool(spoolId);
+                if (!result.ok) {
+                  toast.error(result.error);
+                } else {
+                  setConfirmOpen(false);
+                }
+              });
+            }}
+          >
+            {archiving ? "Archivando…" : "Archivar"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -2,6 +2,8 @@
 
 import { usePrinterStream } from "@/lib/use-printer-stream";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusDot } from "@/components/ui/status-dot";
+import { printerStateTone } from "@/lib/status-tone";
 import { CircleAlertIcon, CircleCheckIcon, PauseIcon, PrinterIcon, WifiOffIcon } from "lucide-react";
 
 const STATE_LABEL: Record<string, string> = {
@@ -44,7 +46,8 @@ export function PrinterStatusCard() {
           Impresora
         </CardTitle>
         <CardDescription>
-          <span role="status" aria-live="polite">
+          <span role="status" aria-live="polite" className="flex items-center gap-1.5">
+            <StatusDot tone={printerStateTone[printer.state] ?? "neutral"} />
             {STATE_LABEL[printer.state] ?? printer.state} · última señal {timeAgo(printer.lastEventAt)}
           </span>
         </CardDescription>

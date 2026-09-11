@@ -4,13 +4,6 @@ import type { SpoolmanSpool } from "@app3d/spoolman";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ComboboxField } from "@/components/combobox-field";
 import { PrinterIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -41,8 +34,21 @@ export function LabelDesigner({ spools }: { spools: SpoolmanSpool[] }) {
   const [spoolId, setSpoolId] = useState<string | undefined>(
     spools[0] ? String(spools[0].id) : undefined,
   );
-  const [sizeId, setSizeId] = useState<SizeId>(readStoredSizeId);
+  // Arranca con el tamaño por defecto (igual en servidor y cliente) para evitar
+  // un mismatch de hidratación; el valor guardado en localStorage (solo existe
+  // en el navegador) se aplica después del montaje.
+  const [initialSizeId, setInitialSizeId] = useState<SizeId>("50x25");
+  const [sizeId, setSizeId] = useState<SizeId>("50x25");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
+  useEffect(() => {
+    const stored = readStoredSizeId();
+    if (stored !== "50x25") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setInitialSizeId(stored);
+      setSizeId(stored);
+    }
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, sizeId);
@@ -84,18 +90,14 @@ export function LabelDesigner({ spools }: { spools: SpoolmanSpool[] }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="etiqueta-tamano">Tamaño</Label>
-            <Select value={sizeId} onValueChange={(v) => v && setSizeId(v)}>
-              <SelectTrigger id="etiqueta-tamano" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SIZES.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ComboboxField
+              key={initialSizeId}
+              id="etiqueta-tamano"
+              name="size_id"
+              items={SIZES.map((s) => ({ value: s.id, label: s.label }))}
+              defaultValue={initialSizeId}
+              onValueChange={(v) => v && isSizeId(v) && setSizeId(v)}
+            />
           </div>
         </div>
 

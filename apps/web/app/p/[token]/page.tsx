@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { StatusDot } from "@/components/ui/status-dot";
+import { orderStatusTone } from "@/lib/status-tone";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +57,10 @@ export default async function PublicOrderPage({
       </div>
 
       <div className="rounded-lg border p-4">
-        <p className="text-lg font-medium">{STATUS_LABEL[order.status] ?? order.status}</p>
+        <p className="flex items-center gap-2 text-lg font-medium">
+          <StatusDot tone={orderStatusTone[order.status] ?? "neutral"} />
+          {STATUS_LABEL[order.status] ?? order.status}
+        </p>
         {order.dueAt && (
           <p className="text-muted-foreground text-sm">
             Fecha comprometida: {order.dueAt.toLocaleDateString("es-CL")}

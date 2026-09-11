@@ -1,6 +1,8 @@
 import { prisma } from "@app3d/db";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { StatusDot } from "@/components/ui/status-dot";
+import { orderStatusTone } from "@/lib/status-tone";
 import { NewOrderDialog } from "./new-order-dialog";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +33,7 @@ export default async function PedidosPage() {
   ]);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-6">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Pedidos</h1>
@@ -53,7 +55,10 @@ export default async function PedidosPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="font-medium">{order.code}</p>
-                <Badge variant="secondary">{STATUS_LABEL[order.status] ?? order.status}</Badge>
+                <Badge variant="secondary">
+                  <StatusDot tone={orderStatusTone[order.status] ?? "neutral"} />
+                  {STATUS_LABEL[order.status] ?? order.status}
+                </Badge>
               </div>
               <p className="text-muted-foreground truncate text-sm">
                 {order.customer.name} · {order._count.lines} línea(s)

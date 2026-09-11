@@ -11,7 +11,7 @@ export default async function QueuePage() {
   });
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-6">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold">Cola de impresión</h1>
         <p className="text-muted-foreground text-sm">{jobs.length} en cola</p>

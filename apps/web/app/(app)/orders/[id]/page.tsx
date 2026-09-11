@@ -1,6 +1,9 @@
 import { prisma } from "@app3d/db";
 import { spoolman } from "@/lib/spoolman";
 import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { StatusDot } from "@/components/ui/status-dot";
+import { orderStatusTone } from "@/lib/status-tone";
 import { GcodeUploadForm } from "./gcode-upload-form";
 import { ManualLineForm } from "./manual-line-form";
 import { OrderLineRow } from "./order-line-row";
@@ -14,6 +17,16 @@ const clpFormatter = new Intl.NumberFormat("es-CL", {
   currency: "CLP",
   maximumFractionDigits: 0,
 });
+
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "Borrador",
+  QUOTED: "Cotizado",
+  APPROVED: "Aprobado",
+  IN_PRODUCTION: "En producción",
+  READY: "Listo",
+  DELIVERED: "Entregado",
+  CANCELLED: "Cancelado",
+};
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -33,9 +46,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const activeSpools = spools.filter((s) => !s.archived);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-6">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">{order.code}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-semibold">{order.code}</h1>
+          <Badge variant="secondary">
+            <StatusDot tone={orderStatusTone[order.status] ?? "neutral"} />
+            {STATUS_LABEL[order.status] ?? order.status}
+          </Badge>
+        </div>
         <p className="text-muted-foreground text-sm">{order.customer.name}</p>
       </div>
 
@@ -54,7 +73,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               quantity: line.quantity,
               unitPriceCLP: line.unitPriceCLP,
               gcodeFileId: line.gcodeFileId,
-              queued: line.jobs.length > 0,
+              queued: line.jobs.some(
+                (job) => job.status !== "COMPLETED" && job.status !== "CANCELLED" && job.status !== "FAILED",
+              ),
               quote: line.quote
                 ? { seconds: line.quote.seconds, grams: line.quote.grams.toNumber() }
                 : null,

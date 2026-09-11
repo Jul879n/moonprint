@@ -8,7 +8,7 @@ export default async function EtiquetasPage() {
   const active = spools.filter((s) => !s.archived);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-6 print:p-0">
+    <div className="flex flex-col gap-6 p-4 md:p-6 print:p-0">
       <div className="print:hidden">
         <h1 className="text-2xl font-semibold">Etiquetas</h1>
         <p className="text-muted-foreground text-sm">

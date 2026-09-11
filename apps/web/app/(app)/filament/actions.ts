@@ -25,6 +25,30 @@ export async function createVendor(_prev: ActionState, formData: FormData): Prom
   return { ok: true };
 }
 
+export async function updateVendor(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: "Falta el id del proveedor" };
+  const parsed = vendorSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join("; ") };
+  try {
+    await spoolman.updateVendor(id, parsed.data);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "Error al actualizar el proveedor") };
+  }
+  revalidatePath("/filament");
+  return { ok: true };
+}
+
+export async function deleteVendor(id: number): Promise<ActionState> {
+  try {
+    await spoolman.deleteVendor(id);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "No se pudo eliminar el proveedor") };
+  }
+  revalidatePath("/filament");
+  return { ok: true };
+}
+
 // --- Filamentos (specs) ---
 const filamentSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio"),
@@ -45,6 +69,31 @@ export async function createFilament(_prev: ActionState, formData: FormData): Pr
     await spoolman.createFilament({ ...rest, ...(color_hex ? { color_hex } : {}) });
   } catch (err) {
     return { ok: false, error: errorMessage(err, "Error al crear el filamento") };
+  }
+  revalidatePath("/filament");
+  return { ok: true };
+}
+
+export async function updateFilament(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: "Falta el id del filamento" };
+  const parsed = filamentSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((i) => i.message).join("; ") };
+  try {
+    const { color_hex, ...rest } = parsed.data;
+    await spoolman.updateFilament(id, { ...rest, ...(color_hex ? { color_hex } : {}) });
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "Error al actualizar el filamento") };
+  }
+  revalidatePath("/filament");
+  return { ok: true };
+}
+
+export async function deleteFilament(id: number): Promise<ActionState> {
+  try {
+    await spoolman.deleteFilament(id);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err, "No se pudo eliminar el filamento") };
   }
   revalidatePath("/filament");
   return { ok: true };

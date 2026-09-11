@@ -2,6 +2,17 @@
 
 import type { SpoolmanSpool } from "@app3d/spoolman";
 import { ComboboxField } from "@/components/combobox-field";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +58,7 @@ export function OrderLineRow({
   spools: SpoolmanSpool[];
 }) {
   const [pending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
     <div className="flex items-center justify-between gap-4 p-4">
@@ -70,20 +82,43 @@ export function OrderLineRow({
         {line.gcodeFileId && !line.queued && (
           <EnqueueDialog orderLineId={line.id} gcodeFileId={line.gcodeFileId} spools={spools} />
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Eliminar línea ${line.description}`}
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              const result = await deleteLine(line.id, orderId);
-              if (!result.ok) toast.error(result.error);
-            })
-          }
-        >
-          <Trash2Icon />
-        </Button>
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogTrigger
+            render={
+              <Button variant="ghost" size="icon" aria-label={`Eliminar línea ${line.description}`}>
+                <Trash2Icon />
+              </Button>
+            }
+          />
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Eliminar línea {line.description}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta acción no se puede deshacer. Falla si la línea tiene un trabajo de impresión
+                asociado.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={pending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  startTransition(async () => {
+                    const result = await deleteLine(line.id, orderId);
+                    if (!result.ok) {
+                      toast.error(result.error);
+                    } else {
+                      setConfirmOpen(false);
+                    }
+                  });
+                }}
+              >
+                {pending ? "Eliminando…" : "Eliminar"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );

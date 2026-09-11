@@ -64,6 +64,19 @@ export class SpoolmanClient {
     return spoolmanVendor.parse(raw);
   }
 
+  async updateVendor(id: number, input: CreateVendorInput): Promise<SpoolmanVendor> {
+    const raw = await this.request<unknown>(`/api/v1/vendor/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    return spoolmanVendor.parse(raw);
+  }
+
+  /** Spoolman rechaza el borrado si el proveedor está referenciado; el error se propaga tal cual. */
+  async deleteVendor(id: number): Promise<void> {
+    await this.request<void>(`/api/v1/vendor/${id}`, { method: "DELETE" });
+  }
+
   // --- Filamentos (specs de material) ---
   async listFilaments(): Promise<SpoolmanFilament[]> {
     return spoolmanFilamentList.parse(await this.request<unknown>("/api/v1/filament"));
@@ -75,6 +88,19 @@ export class SpoolmanClient {
       body: JSON.stringify(input),
     });
     return spoolmanFilament.parse(raw);
+  }
+
+  async updateFilament(id: number, input: CreateFilamentInput): Promise<SpoolmanFilament> {
+    const raw = await this.request<unknown>(`/api/v1/filament/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    return spoolmanFilament.parse(raw);
+  }
+
+  /** Spoolman responde 403 si una bobina real usa este filamento; el error se propaga tal cual. */
+  async deleteFilament(id: number): Promise<void> {
+    await this.request<void>(`/api/v1/filament/${id}`, { method: "DELETE" });
   }
 
   // --- Bobinas físicas ---

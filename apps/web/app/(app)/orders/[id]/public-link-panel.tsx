@@ -1,8 +1,19 @@
 "use client";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, Link2OffIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { generatePublicLink, revokePublicLink } from "../actions";
@@ -11,6 +22,7 @@ export function PublicLinkPanel({ orderId, hasLink }: { orderId: string; hasLink
   const [pending, startTransition] = useTransition();
   const [newUrl, setNewUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
     <Card>
@@ -61,21 +73,44 @@ export function PublicLinkPanel({ orderId, hasLink }: { orderId: string; hasLink
             {hasLink ? "Regenerar" : "Generar"}
           </Button>
           {hasLink && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await revokePublicLink(orderId);
-                  if (!result.ok) toast.error(result.error);
-                  else setNewUrl(null);
-                })
-              }
-            >
-              Revocar
-            </Button>
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+              <AlertDialogTrigger
+                render={
+                  <Button type="button" variant="outline" size="sm">
+                    <Link2OffIcon /> Revocar
+                  </Button>
+                }
+              />
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Revocar el link público?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Esta acción no se puede deshacer. El link actual dejará de funcionar de
+                    inmediato.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={pending}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      startTransition(async () => {
+                        const result = await revokePublicLink(orderId);
+                        if (!result.ok) {
+                          toast.error(result.error);
+                        } else {
+                          setNewUrl(null);
+                          setConfirmOpen(false);
+                        }
+                      });
+                    }}
+                  >
+                    {pending ? "Revocando…" : "Revocar"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       </CardContent>
