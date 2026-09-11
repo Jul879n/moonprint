@@ -1,0 +1,166 @@
+# Roadmap — moonprint
+
+Plan detallado, decisiones cerradas y avance real del proyecto. Este documento se actualiza en cada fase; el historial de decisiones vive en los mensajes de commit.
+
+---
+
+## Contexto
+
+Gestión de una **Creality Ender 3 V3 KE** (una sola impresora): operarla y vigilarla desde cualquier lugar, calcular costos reales por pieza, controlar inventario de filamento, y atender clientes ocasionales con cola de impresión.
+
+La idea original era "mezclar" dos proyectos de terceros — **filaops** (BLB3DPrinting, ERP completo pero telemetría en vivo capada tras pago PRO, licencia BSL) y **3dmrp** (MKloberg, telemetría Moonraker real pero **sin licencia** → sin permiso legal para derivar código). Se descartó el merge: son complementarios, no mezclables, y 3dmrp bloquea legalmente cualquier derivación en un proyecto que se va a publicar.
+
+**Resultado**: aplicación nueva. De ambos se toma el *modelo mental* (qué entidades, qué fórmulas), nunca el código — todo derivado de la documentación oficial de Moonraker, Spoolman y los specs de los slicers.
+
+---
+
+## Decisiones cerradas
+
+- **Stack**: Next.js 16 (App Router) + TypeScript · shadcn/ui (`base-nova`/Base UI) + Tailwind 4 con tema propio · PostgreSQL 18 + Prisma 7 · worker Node separado para el WebSocket a Moonraker · **Spoolman como almacén de inventario** (nunca expuesto directo — solo vía pantallas propias).
+- **Gestor de paquetes**: pnpm, por `pnpm deploy --filter` (imágenes Docker sin arrastrar el monorepo) y por bloquear dependencias fantasma.
+- **Interfaz**: escritorio y móvil tratados por igual · tema claro/oscuro/sistema · base visual shadcn `dashboard-01` · **Combobox con búsqueda preferido sobre `Select`** siempre que sea razonable.
+- **Idioma**: todas las rutas, nombres de archivo, funciones y variables **en inglés**; la interfaz visible para el usuario, en español.
+- **Despliegue**: tres ambientes (ver abajo), producción pensada para el VPS Oracle ARM del usuario, gestionable desde Coolify o Dockge.
+- **Red hacia la impresora**: Moonraker en casa, VPS no la alcanza directo → `cloudflared` corriendo en la propia KE, túnel Cloudflare dedicado, protegido con Cloudflare Access + service token. Mientras no exista la impresora física, todo se desarrolla contra un simulador.
+- **Repo**: [github.com/Jul879n/moonprint](https://github.com/Jul879n/moonprint), privado por ahora, público más adelante (licencia a definir al abrir).
+- **Alcance v1** (congelado): impresora en vivo + cola · costeo en CLP · inventario vía Spoolman · clientes y pedidos · parsing de G-code (miniatura, tiempo, gramos, objetos) · acceso interno + link público por pedido.
+- **Fuera de v1**: NFC, multi-impresora, facturación electrónica, app móvil nativa.
+
+### Versiones fijadas (exactas, sin `^`/`~`)
+
+| Componente | Versión | Nota |
+|---|---|---|
+| Node | 24.21.0 LTS "Krypton" | `node:24-bookworm-slim`, nunca alpine (motores de Prisma) |
+| pnpm | 12.3.4 | vía `corepack enable` |
+| Next.js | 16.3.4 | App Router, `output: "standalone"` para producción |
+| React / React DOM | 19.3.0 | |
+| TypeScript | 7.0.2 en paquetes puros · **6.0.3 en `apps/web`** | `typescript-eslint` aún no soporta TS 7 |
+| Tailwind CSS | 4.3.3 | CSS-first, tokens propios |
+| shadcn (CLI) | 4.21.0 | preset `base-nova` / Base UI |
+| Prisma / @prisma/client | 7.10.0 | driver adapters obligatorios (`@prisma/adapter-pg`), `url` ya no va en el schema |
+| PostgreSQL | 18.6 | `postgres:18-trixie`; monta en `/var/lib/postgresql`, no `.../data` |
+| Spoolman | `ghcr.io/donkie/spoolman` fijado por digest | MIT, sin puerto publicado |
+| ESLint | 10.10.0 en paquetes puros · **9.39.5 en `apps/web`** | `eslint-plugin-react` rompe con la API de contexto de ESLint 10 |
+| Zod / Vitest / Playwright | 4.6.2 / 5.0.0 / 1.63.0 | |
+
+---
+
+## Avance por fase
+
+### ✅ F0 — Andamiaje (completa)
+- Monorepo pnpm workspaces: `apps/{web,worker,moonraker-sim}` + `packages/{db,gcode,costing,spoolman,shared}`.
+- `tsconfig.base.json` en `module: ESNext` / `moduleResolution: Bundler` (no `NodeNext`: Turbopack no remapea `.js`→`.ts` de paquetes del workspace consumidos como fuente).
+- Esquema Prisma completo (impresora, filamento, catálogo, cola/trabajos, clientes/pedidos, costeo), migrado contra Postgres real.
+- Next 16 + Tailwind 4 + shadcn `dashboard-01`, tema claro/oscuro/sistema, tipografía Roboto (se corrigió un bug real: `--font-sans` circular en `globals.css`).
+- CI en GitHub Actions con Postgres y Spoolman como servicios reales.
+- Prueba de humo completa del stack (typecheck/lint/test/build) verde.
+
+### ✅ F1 — Parser de G-code (completa)
+- `packages/gcode`: lectura por ventanas acotadas (cabecera 2→8 MB, cola 256 KB), nunca el archivo completo.
+- Soporta OrcaSlicer, PrusaSlicer, SuperSlicer y Cura. Extrae miniatura PNG (validada, máx. 2 MB, mayor área ≤600×600), tiempo estimado, gramos por extrusor (directo o derivado de mm+densidad+diámetro con warning explícito), capas, objetos excluidos.
+- 6 tests reales con fixtures por slicer + un test que genera y parsea un **archivo real de 300 MB** verificando que el heap crece menos de 50 MB.
+- Nunca inventa valores ausentes: todo queda en `warnings[]`.
+
+### ✅ F2 — Costeo (completa)
+- `packages/costing/src/compute.ts`: función pura, fórmula completa en CLP (filamento, energía, amortización de máquina, mano de obra, riesgo de fallo, gastos generales, margen, IVA), un solo redondeo final por campo.
+- `packages/db/src/costing-profile.ts`: perfil con valores semilla para una Ender 3 V3 KE.
+- Página `/costing`: calculadora en vivo + formulario del perfil persistido vía Server Action. Verificado en el navegador con cifras exactas y persistencia real.
+
+### ✅ F3 — Datos maestros (completa)
+- CRUD real: `/customers`, `/items` (Server Actions + zod + diálogos).
+- `/filament`: pantallas propias sobre Spoolman real (proveedores, filamentos, bobinas con barra de gramos restantes). `packages/spoolman` extendido con create/list/archive/delete, validación zod en el borde.
+- `/orders`: subida de G-code en **streaming real** (`api/gcode/route.ts`, nunca `request.formData()`, dedupe por sha256, miniatura servida por `api/gcode/thumbnail/[sha]`) que cotiza sola contra el perfil por defecto y el precio real de la bobina elegida; líneas manuales también soportadas.
+- `/labels`: diseñador de etiquetas con QR (`qrcode`), tamaños de impresión predefinidos, persistidos en `localStorage`.
+- Componente reutilizable `combobox-field.tsx` (Base UI Combobox con búsqueda).
+- **Tres ambientes formalizados**:
+  - `docker-compose.dev.yml` — host + Docker, puertos en `127.0.0.1`.
+  - `docker-compose.test.yml` — efímero y aislado (`pnpm test:integration`), nunca contamina los datos de dev.
+  - `docker-compose.yml` + `Dockerfile.web` — producción, contenedores puros, sin puertos publicados, **validado con `docker build` real** contra un digest fijo de Spoolman.
+- Todas las rutas y nombres de código en inglés; interfaz visible en español.
+
+**Bugs reales encontrados y corregidos en el camino** (F0–F3): `color_hex` de Spoolman puede venir ausente y no `null`; un test de integración sin limpieza contaminaba los datos de desarrollo; `moduleResolution: NodeNext` incompatible con Turbopack; Prisma `Decimal` no cruza el borde Server→Client Component sin serializar; `.env.example` con claves duplicadas habría hecho que producción usara silenciosamente valores de dev (detectado por el propio proceso de verificación).
+
+---
+
+### ⬜ F4 — Simulador + worker + telemetría en vivo
+- [ ] `apps/moonraker-sim`: servidor Node que implementa el subconjunto de Moonraker usado por el worker (máquina de estados, temperaturas simuladas, `SIM_SPEED` configurable).
+- [ ] Escenarios: `happy`, `pause_resume`, `cancel_midway`, `klippy_shutdown`, `thermal_error`, `ws_drop`, `duplicate_history`, `slow_finish`, `offline`.
+- [ ] `apps/worker`: conexión WebSocket JSON-RPC a Moonraker, handshake + `printer.objects.subscribe`, reconexión con backoff.
+- [ ] `pg_notify` del worker → `/api/events` (SSE) con un único cliente `LISTEN` y fan-out en proceso.
+- [ ] Dashboard con estado real, progreso, temperaturas, ETA — reemplaza el contenido placeholder de `dashboard-01`.
+- **Verificable cuando**: el dashboard refleja el estado del simulador en <1s; matar el simulador muestra "sin conexión"; al revivirlo, reconecta solo.
+
+### ⬜ F5 — Cola y ciclo de vida
+- [ ] Encolar trabajos desde una línea de pedido, prioridad, subida real a Moonraker.
+- [ ] `finalizeJob`: transacción que cierra el trabajo, asienta el ledger, descuenta en Spoolman, genera el snapshot de costo real, avanza el pedido.
+- [ ] Idempotencia verificada: `duplicate_history` no descuenta dos veces; `ws_drop` durante una impresión cierra bien al reconectar.
+- **Verificable cuando**: escenario `happy` completo de punta a punta contra el simulador.
+
+### ⬜ F6 — Acceso público + cámara + notificaciones
+- [ ] `/p/[token]`: estado y fotos del pedido sin login, token de 256 bits hasheado, revocable, con expiración, `noindex`, rate limit.
+- [ ] Cámara: snapshots y video en vivo.
+- [ ] Notificaciones: Discord, Telegram, Web Push, correo.
+- **Verificable cuando**: el link funciona en incógnito; revocarlo da 404 genérico.
+
+### ⬜ F7 — Despliegue real
+- [ ] Compose de producción desplegado en el VPS vía Dockge o Coolify.
+- [ ] `cloudflared` instalado en la propia Ender 3 V3 KE, túnel dedicado, Cloudflare Access con service token.
+- [ ] Cambiar la URL del simulador por la impresora real y completar una impresión corta de verdad.
+
+### ⬜ F8 — Pulido
+- [ ] Informe de precisión estimado vs. real, ajuste por pesaje.
+- [ ] Auditoría WCAG 2.2 AA completa.
+- [ ] Respaldos automáticos (`pg_dump` + volumen).
+- [ ] Documentación de usuario final.
+
+---
+
+## Modelo de costeo (referencia)
+
+```
+horas          = segundos / 3600
+costoPorGramo  = precioRollo / gramosIniciales        (desde Spoolman)
+filamentCLP    = Σ (gramos_i × costoPorGramo_i)
+energyCLP      = (vatiosImpresion / 1000) × horas × tarifaCLPkWh
+machineCLPh    = costoMaquina / vidaUtilHoras + mantencionAnual / horasUsoAnual
+machineCLP     = horas × machineCLPh
+laborSetupCLP  = minutosPreparacion × costoHora / 60
+laborPostCLP   = minutosPostProceso × costoHora / 60
+
+directo   = filament + energy + machine + laborSetup + consumibles
+riskCLP   = directo × (1/(1 − tasaFallo) − 1)
+subtotal  = directo + riskCLP + laborPostCLP
+costTotal = subtotal × (1 + gastosGenerales)
+precioNeto  = redondear(costTotal × (1 + margen))
+precioBruto = redondear(precioNeto × (1 + IVA))
+```
+
+## Spoolman: reparto de responsabilidades
+
+- **Spoolman**: catálogo de filamentos, bobinas físicas, gramos restantes, precio por rollo. Sin puerto publicado en producción; interfaz web nunca se usa.
+- **Nuestra base**: ledger inmutable de consumos para auditoría y conciliación.
+- La integración nativa `[spoolman]` de Moonraker **no se usa** (expondría Spoolman a internet y duplicaría el descuento) — el worker es el único escritor.
+
+---
+
+## Riesgos abiertos
+
+| # | Riesgo | Mitigación planeada |
+|---|---|---|
+| 1 | Límite de 100 MB de Cloudflare al subir G-code | Aviso sobre 90 MB + ruta alternativa por LAN |
+| 2 | Firmware Creality puede no exponer `history` de Moonraker | Probe de capacidades + fallback por transición de estado |
+| 3 | `cloudflared` en la KE puede perderse en una actualización de firmware | Script de reinstalación documentado + Plan B (cloudflared en otra máquina de la LAN) |
+| 4 | `filament_used` de Klipper incluye purgas | Ledger inmutable + reajuste por pesaje real |
+| 5 | SSE cortado por proxies | Heartbeat cada 15s + reconexión con snapshot idempotente |
+| 6 | Arranque automático de cola con la cama ocupada | `autoStartQueue` en `false` por defecto |
+| 7 | Spoolman caído deja la app sin inventario | Cliente tipado con zod, error real visible, degradación parcial (solo bloquea cotizar/encolar) |
+
+---
+
+## Archivos críticos por fase pendiente
+
+- `apps/moonraker-sim/src/index.ts`
+- `apps/worker/src/moonraker-client.ts`
+- `apps/worker/src/finalize-job.ts`
+- `apps/web/app/api/events/route.ts`
+- `apps/web/app/p/[token]/page.tsx`

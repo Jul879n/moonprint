@@ -1,8 +1,8 @@
-# app-3d
+# moonprint
 
 Gestión de impresión 3D: telemetría en vivo (Moonraker), costeo real en CLP, inventario de filamento (Spoolman) y pedidos de clientes.
 
-Ver el plan completo de diseño en `docs/` (por escribir en F8) y el historial de decisiones en `/Users/jul879n/.claude/plans/quiero-mesclar-filaops-y-zany-wave.md`.
+Ver **[ROADMAP.md](./ROADMAP.md)** para el plan detallado, las decisiones cerradas y el avance fase por fase.
 
 ## Nota legal de origen
 
